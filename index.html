@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wi-Fi Map | Tyumen</title>
+    <script src="https://api-maps.yandex.ru/2.1/?lang=en_US&apikey=40551ad2-7460-41eb-9e67-402b3e01b531"></script>
+    <style>
+        /* ==================== GLOBAL STYLES ==================== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+            background: #f0f4f8;
+            color: #2d3748;
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ==================== HEADER ==================== */
+        .header {
+            background: linear-gradient(135deg, #0d9488 0%, #14b8a6 50%, #2dd4bf 100%);
+            padding: 28px 20px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(13, 148, 136, 0.25);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -10%;
+            width: 120%;
+            height: 200%;
+            background: radial-gradient(ellipse, rgba(255,255,255,0.08) 0%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .header__title {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.5px;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        .header__title .icon {
+            display: inline-block;
+            margin-right: 8px;
+            font-size: 1.8rem;
+        }
+
+        .header__subtitle {
+            font-size: 0.95rem;
+            color: rgba(255, 255, 255, 0.92);
+            max-width: 680px;
+            margin: 0 auto;
+            font-weight: 400;
+            position: relative;
+        }
+
+        /* ==================== MAP ==================== */
+        .map-container {
+            width: 100%;
+            height: 70vh;
+            min-height: 400px;
+            position: relative;
+            background: #e2e8f0;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Loading spinner */
+        .map-loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            z-index: 1;
+            transition: opacity 0.4s ease;
+        }
+
+        .map-loading.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .map-loading__spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid #e2e8f0;
+            border-top-color: #0d9488;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 12px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .map-loading__text {
+            font-size: 0.9rem;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        /* Map legend */
+        .map-legend {
+            position: absolute;
+            bottom: 24px;
+            left: 16px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 12px;
+            padding: 14px 18px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+            z-index: 100;
+            font-size: 0.82rem;
+        }
+
+        .map-legend__item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .map-legend__item:last-child {
+            margin-bottom: 0;
+        }
+
+        .map-legend__dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+            flex-shrink: 0;
+        }
+
+        .map-legend__dot--wifi {
+            background: #3b82f6;
+        }
+
+        .map-legend__dot--zone {
+            background: rgba(239, 68, 68, 0.4);
+            border: 2px solid rgba(239, 68, 68, 0.6);
+        }
+
+        .map-legend__label {
+            color: #475569;
+            font-weight: 500;
+        }
+
+        /* Points counter */
+        .wifi-counter {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 12px;
+            padding: 10px 16px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+            z-index: 100;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #0d9488;
+        }
+
+        /* ==================== ADD BUTTON ==================== */
+        .add-section {
+            text-align: center;
+            padding: 28px 20px;
+            background: #f0f4f8;
+        }
+
+        .add-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, #f97316 0%, #fb923c 100%);
+            color: #fff;
+            border: none;
+            border-radius: 14px;
+            padding: 16px 36px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 6px 24px rgba(249, 115, 22, 0.35);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            letter-spacing: 0.2px;
+        }
+
+        .add-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(249, 115, 22, 0.45);
+        }
+
+        .add-btn:active {
+            transform: translateY(0);
+        }
+
+        .add-btn__icon {
+            font-size: 1.3rem;
+        }
+
+        /* ==================== MODAL ==================== */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            background: #ffffff;
+            border-radius: 20px;
+            padding: 32px;
+            width: 100%;
+            max-width: 440px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.2);
+            transform: translateY(20px) scale(0.97);
+            transition: transform 0.3s ease;
+            position: relative;
+        }
+
+        .modal-overlay.active .modal {
+            transform: translateY(0) scale(1);
+        }
+
+        .modal__close {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 36px;
+            height: 36px;
+            border: none;
+            background: #f1f5f9;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            color: #64748b;
+            transition: background 0.2s ease, color 0.2s ease;
+        }
+
+        .modal__close:hover {
+            background: #e2e8f0;
+            color: #334155;
+        }
+
+        .modal__title {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #1e293b;
+            margin-bottom: 6px;
+        }
+
+        .modal__desc {
+            font-size: 0.88rem;
+            color: #94a3b8;
+            margin-bottom: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 6px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            color: #1e293b;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            outline: none;
+            background: #f8fafc;
+        }
+
+        .form-group input:focus {
+            border-color: #0d9488;
+            box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+            background: #fff;
+        }
+
+        .form-group input.error {
+            border-color: #ef4444;
+            box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12);
+        }
+
+        .form-error {
+            font-size: 0.78rem;
+            color: #ef4444;
+            margin-top: 4px;
+            display: none;
+            font-weight: 500;
+        }
+
+        .form-error.visible {
+            display: block;
+        }
+
+        .form-submit-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #0d9488 0%, #14b8a6 100%);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            margin-top: 8px;
+            box-shadow: 0 4px 16px rgba(13, 148, 136, 0.3);
+        }
+
+        .form-submit-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 22px rgba(13, 148, 136, 0.4);
+        }
+
+        .form-submit-btn:active {
+            transform: translateY(0);
+        }
+
+        /* Success toast */
+        .success-toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: #0d9488;
+            color: #fff;
+            padding: 14px 28px;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 0.92rem;
+            box-shadow: 0 8px 30px rgba(13, 148, 136, 0.4);
+            z-index: 1100;
+            opacity: 0;
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s ease;
+            pointer-events: none;
+        }
+
+        .success-toast.show {
+            transform: translateX(-50%) translateY(0);
+            opacity: 1;
+        }
+
+        /* ==================== FOOTER ==================== */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            background: #1e293b;
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 0.85rem;
+            font-weight: 400;
+        }
+
+        .footer span {
+            color: #2dd4bf;
+            font-weight: 600;
+        }
+
+        /* ==================== RESPONSIVE ==================== */
+        @media (max-width: 768px) {
+            .header__title {
+                font-size: 1.5rem;
+            }
+
+            .header__subtitle {
+                font-size: 0.85rem;
+                padding: 0 10px;
+            }
+
+            .map-container {
+                height: 60vh;
+                min-height: 320px;
+            }
+
+            .modal {
+                padding: 24px;
+                margin: 10px;
+            }
+
+            .add-btn {
+                padding: 14px 28px;
+                font-size: 0.95rem;
+            }
+
+            .map-legend {
+                bottom: 12px;
+                left: 10px;
+                padding: 10px 14px;
+                font-size: 0.75rem;
+            }
+
+            .wifi-counter {
+                top: 10px;
+                right: 10px;
+                font-size: 0.78rem;
+                padding: 8px 12px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header {
+                padding: 20px 16px;
+            }
+
+            .header__title {
+                font-size: 1.3rem;
+            }
+
+            .map-container {
+                height: 55vh;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ==================== HEADER ==================== -->
+    <header class="header">
+        <h1 class="header__title"><span class="icon">📡</span> Wi-Fi Map | Tyumen</h1>
+        <p class="header__subtitle">Mobile internet often disappears near the university campuses. Our map helps you stay connected — here are the free Wi-Fi spots.</p>
+    </header>
+
+    <!-- ==================== MAP ==================== -->
+    <div class="map-container">
+        <div id="map"></div>
+        <!-- Loading spinner -->
+        <div class="map-loading" id="mapLoading">
+            <div class="map-loading__spinner"></div>
+            <div class="map-loading__text">Loading map...</div>
+        </div>
+        <!-- Points counter -->
+        <div class="wifi-counter" id="wifiCounter">📍 Points: 0</div>
+        <!-- Legend -->
+        <div class="map-legend">
+            <div class="map-legend__item">
+                <div class="map-legend__dot map-legend__dot--wifi"></div>
+                <span class="map-legend__label">Free Wi-Fi</span>
+            </div>
+            <div class="map-legend__item">
+                <div class="map-legend__dot map-legend__dot--zone"></div>
+                <span class="map-legend__label">Unstable signal zone</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ADD BUTTON ==================== -->
+    <section class="add-section">
+        <button class="add-btn" id="addPointBtn">
+            <span class="add-btn__icon">➕</span>
+            Add Wi-Fi Point
+        </button>
+    </section>
+
+    <!-- ==================== MODAL ==================== -->
+    <div class="modal-overlay" id="modalOverlay">
+        <div class="modal">
+            <button class="modal__close" id="modalClose">✕</button>
+            <h2 class="modal__title">New Wi-Fi Point</h2>
+            <p class="modal__desc">Enter the address and coordinates to add a point to the map</p>
+            <form id="addPointForm">
+                <div class="form-group">
+                    <label for="pointAddress">Address / Name</label>
+                    <input type="text" id="pointAddress" placeholder="e.g. Lenina St, 5" autocomplete="off">
+                    <div class="form-error" id="addressError">Please enter an address or name</div>
+                </div>
+                <div class="form-group">
+                    <label for="pointLat">Latitude</label>
+                    <input type="number" id="pointLat" placeholder="57.1567" step="any">
+                    <div class="form-error" id="latError">Latitude must be between -90 and 90</div>
+                </div>
+                <div class="form-group">
+                    <label for="pointLng">Longitude</label>
+                    <input type="number" id="pointLng" placeholder="65.5368" step="any">
+                    <div class="form-error" id="lngError">Longitude must be between -180 and 180</div>
+                </div>
+                <button type="submit" class="form-submit-btn">Add to Map</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST ==================== -->
+    <div class="success-toast" id="successToast">✅ Point added to the map!</div>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="footer">
+        <span>Community map</span>. Data is collected by the people
+    </footer>
+
+    <!-- ==================== JAVASCRIPT ==================== -->
+    <script>
+        // ============================================================
+        // EMBEDDED GeoJSON DATA
+        // ============================================================
+        const MAP_DATA = {
+            "type": "FeatureCollection",
+            "metadata": {
+                "name": "Free Wi-Fi points",
+                "creator": "Yandex Map Constructor",
+                "description": "Free Wi-Fi points within 1 km of the main campus of Tyumen State University"
+            },
+            "features": [
+                {
+                    "type": "Feature",
+                    "id": 0,
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[[65.51873168531996,57.15308343267396],[65.53124874462678,57.146519789300605],[65.55496296469309,57.1593568599865],[65.54250678602843,57.16467327804157],[65.52963218275637,57.170501801792085],[65.51813087050054,57.16567584981789],[65.50559958998309,57.160569443972456],[65.51873168531996,57.15308343267396]]]
+                    },
+                    "properties": {
+                        "description": "1km area",
+                        "fill": "#ff931e",
+                        "fill-opacity": 0.2,
+                        "stroke": "#97a100",
+                        "stroke-width": "5",
+                        "stroke-opacity": 0.7
+                    }
+                },
+                {"type":"Feature","id":1,"geometry":{"type":"Point","coordinates":[65.536793,57.156657]},"properties":{"description":"Dzerzhinskogo St, 38","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":2,"geometry":{"type":"Point","coordinates":[65.548905,57.157755]},"properties":{"description":"Ordzhonikidze St, 18","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":3,"geometry":{"type":"Point","coordinates":[65.543318,57.155688]},"properties":{"description":"Vodoprovodnaya St, 30","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":4,"geometry":{"type":"Point","coordinates":[65.543986,57.156803]},"properties":{"description":"Vodoprovodnaya St, 24","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":5,"geometry":{"type":"Point","coordinates":[65.545388,57.158499]},"properties":{"description":"Komsomolskaya St, 22","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":6,"geometry":{"type":"Point","coordinates":[65.52110623876926,57.16374559227603]},"properties":{"description":"Embankment, Lovers' Bridge","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":7,"geometry":{"type":"Point","coordinates":[65.52697387876555,57.16317339635621]},"properties":{"description":"Beregovaya St, 109/1","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":8,"geometry":{"type":"Point","coordinates":[65.52670297565493,57.16165922465857]},"properties":{"description":"Tura Embankment, Kiosk","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":9,"geometry":{"type":"Point","coordinates":[65.52660373392136,57.160548695373876]},"properties":{"description":"Respubliki St, 5a","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":10,"geometry":{"type":"Point","coordinates":[65.52591708841352,57.16023389356388]},"properties":{"description":"Krasina St, 8","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":11,"geometry":{"type":"Point","coordinates":[65.52392152490643,57.16163299200064]},"properties":{"description":"Respubliki St, 1 bld. 3","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":12,"geometry":{"type":"Point","coordinates":[65.52999404611613,57.16072941364099]},"properties":{"description":"Volodarskogo St, 3","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":13,"geometry":{"type":"Point","coordinates":[65.52967218103429,57.15806518585642]},"properties":{"description":"Respubliki St, 24","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":14,"geometry":{"type":"Point","coordinates":[65.53042319955844,57.15746468777636]},"properties":{"description":"Kirova St, 36","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":15,"geometry":{"type":"Point","coordinates":[65.52888897600107,57.157283953091245]},"properties":{"description":"Lenina St, 29","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":16,"geometry":{"type":"Point","coordinates":[65.53071287813202,57.15641525016106]},"properties":{"description":"Kirova St, 37","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":17,"geometry":{"type":"Point","coordinates":[65.53209153356568,57.15711196345599]},"properties":{"description":"Respubliki St, 28a","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":18,"geometry":{"type":"Point","coordinates":[65.52423802556994,57.159196194402774]},"properties":{"description":"Lenina St, 12","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":19,"geometry":{"type":"Point","coordinates":[65.52281645479202,57.15980978117762]},"properties":{"description":"Lenina St, 10","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":20,"geometry":{"type":"Point","coordinates":[65.519986724281,57.157575459731966]},"properties":{"description":"Fridrikha Engel'sa St, 54","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":21,"geometry":{"type":"Point","coordinates":[65.5141180509561,57.16159218533694]},"properties":{"description":"Kommuny St, 22 bld. 1","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":22,"geometry":{"type":"Point","coordinates":[65.5263060087196,57.15718775538563]},"properties":{"description":"Uritskogo St, 5","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":23,"geometry":{"type":"Point","coordinates":[65.53297398033042,57.15806081286279]},"properties":{"description":"Kirova St, 23","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":24,"geometry":{"type":"Point","coordinates":[65.53441164436236,57.15786842129621]},"properties":{"description":"Volodarskogo St, 14","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":25,"geometry":{"type":"Point","coordinates":[65.5335157865513,57.15869628079729]},"properties":{"description":"Kirova St, 18","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":26,"geometry":{"type":"Point","coordinates":[65.53183135928994,57.1595620153665]},"properties":{"description":"Semakova St, 8","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":27,"geometry":{"type":"Point","coordinates":[65.53316709937938,57.16035194397112]},"properties":{"description":"Semakova St, 2","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":28,"geometry":{"type":"Point","coordinates":[65.53057608547074,57.15531185026515]},"properties":{"description":"Chelyuskintsev St, 46","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":29,"geometry":{"type":"Point","coordinates":[65.53674516620492,57.15395332649486]},"properties":{"description":"Pervomaiskaya St, 11","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":30,"geometry":{"type":"Point","coordinates":[65.533718,57.154295]},"properties":{"description":"Lenina St, 46","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":31,"geometry":{"type":"Point","coordinates":[65.536793,57.156657]},"properties":{"description":"Dzerzhinskogo St, 38","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":32,"geometry":{"type":"Point","coordinates":[65.542113,57.157431]},"properties":{"description":"Pervomaiskaya St, 1A","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":33,"geometry":{"type":"Point","coordinates":[65.538203,57.158811]},"properties":{"description":"Sovetskaya St, 20","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":34,"geometry":{"type":"Point","coordinates":[65.546049,57.157467]},"properties":{"description":"Sakko St, 24","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":35,"geometry":{"type":"Point","coordinates":[65.539682,57.158472]},"properties":{"description":"Sovetskaya St, 21","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":36,"geometry":{"type":"Point","coordinates":[65.541053,57.15482]},"properties":{"description":"Volodarskogo St, 43","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":37,"geometry":{"type":"Point","coordinates":[65.542871,57.158697]},"properties":{"description":"Komsomolskaya St, 8","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":38,"geometry":{"type":"Point","coordinates":[65.544462,57.158888]},"properties":{"description":"Komsomolskaya St, 19","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":39,"geometry":{"type":"Point","coordinates":[65.54440763558036,57.15535716826194]},"properties":{"description":"8 Marta St, 2/8","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":40,"geometry":{"type":"Point","coordinates":[65.536284,57.156106]},"properties":{"description":"Dzerzhinskogo St, 31","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":41,"geometry":{"type":"Point","coordinates":[65.535619,57.154256]},"properties":{"description":"Lenina St, 57A","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":42,"geometry":{"type":"Point","coordinates":[65.535122,57.155368]},"properties":{"description":"Respubliki St, 42","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":43,"geometry":{"type":"Point","coordinates":[65.534099,57.15609]},"properties":{"description":"Respubliki St, 34","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":44,"geometry":{"type":"Point","coordinates":[65.533718,57.154295]},"properties":{"description":"Lenina St, 46","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":45,"geometry":{"type":"Point","coordinates":[65.534899,57.153498]},"properties":{"description":"Pervomaiskaya St, 18","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":46,"geometry":{"type":"Point","coordinates":[65.532558,57.154679]},"properties":{"description":"Lenina St, 38/1","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":47,"geometry":{"type":"Point","coordinates":[65.538383,57.151705]},"properties":{"description":"Lenina St, 68/101","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":48,"geometry":{"type":"Point","coordinates":[65.524729,57.153649]},"properties":{"description":"Orlovskaya St, 36","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":49,"geometry":{"type":"Point","coordinates":[65.531982,57.152115]},"properties":{"description":"Gertsena St, 64","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":50,"geometry":{"type":"Point","coordinates":[65.531085,57.151657]},"properties":{"description":"Pervomaiskaya St, 32","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":51,"geometry":{"type":"Point","coordinates":[65.523852,57.160789]},"properties":{"description":"Perekopskaya St, 4A","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":52,"geometry":{"type":"Point","coordinates":[65.530151,57.151212]},"properties":{"description":"Pervomaiskaya St, 38A","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":53,"geometry":{"type":"Point","coordinates":[65.519998,57.16246]},"properties":{"description":"Lenina St, 2A","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":54,"geometry":{"type":"Point","coordinates":[65.532935,57.149274]},"properties":{"description":"Griboedova St, 6k1/7","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":55,"geometry":{"type":"Point","coordinates":[65.527963,57.150167]},"properties":{"description":"Pervomaiskaya St, 48","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":56,"geometry":{"type":"Point","coordinates":[65.520137,57.161715]},"properties":{"description":"Lenina St, 2A","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":57,"geometry":{"type":"Point","coordinates":[65.53550062122224,57.156993901593744]},"properties":{"description":"Dzerzhinskogo St, 38","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":58,"geometry":{"type":"Point","coordinates":[65.53738353195047,57.15912186317694]},"properties":{"description":"Chelyuskintsev St, 12","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}},
+                {"type":"Feature","id":59,"geometry":{"type":"Point","coordinates":[65.52615044059581,57.150160272856056]},"properties":{"description":"Pervomaiskaya St, 50/1","iconCaption":"Wi-Fi Point","marker-color":"#1e98ff"}}
+            ]
+        };
+
+        // ============================================================
+        // GLOBAL VARIABLES
+        // ============================================================
+        let myMap = null;
+        let totalPointsCount = 0;
+
+        // ============================================================
+        // INITIALIZE MAP (via ymaps.ready)
+        // ============================================================
+        ymaps.ready(initMap);
+
+        function initMap() {
+            // Create map centered on Tyumen
+            myMap = new ymaps.Map('map', {
+                center: [57.155, 65.530], // [latitude, longitude]
+                zoom: 14,
+                controls: ['zoomControl', 'geolocationControl']
+            }, {
+                suppressMapOpenBlock: true
+            });
+
+            // Hide loading spinner
+            document.getElementById('mapLoading').classList.add('hidden');
+
+            // Load data from the embedded MAP_DATA variable
+            loadGeoJsonData(MAP_DATA);
+
+            // Load user points from localStorage
+            loadUserPoints();
+        }
+
+        // ============================================================
+        // LOAD DATA FROM GeoJSON
+        // ============================================================
+        function loadGeoJsonData(geojsonData) {
+            if (!geojsonData || !geojsonData.features) {
+                console.error('Invalid GeoJSON data');
+                return;
+            }
+
+            let pointCounter = 0;
+
+            // Process each feature from GeoJSON
+            geojsonData.features.forEach(function(feature) {
+                var geometryType = feature.geometry.type;
+
+                if (geometryType === 'Polygon') {
+                    // Display polygon as unstable signal zone
+                    renderPolygon(feature);
+                } else if (geometryType === 'Point') {
+                    // Display point as a map marker
+                    renderPoint(feature, false);
+                    pointCounter++;
+                }
+            });
+
+            // Update the points counter
+            totalPointsCount = pointCounter;
+            updateCounter();
+        }
+
+        // ============================================================
+        // RENDER POLYGON (unstable signal zone)
+        // ============================================================
+        function renderPolygon(feature) {
+            var props = feature.properties || {};
+            var coords = feature.geometry.coordinates[0]; // outer ring points
+
+            // Convert coordinates from [longitude, latitude] to [latitude, longitude]
+            var convertedCoords = coords.map(function(coord) {
+                return [coord[1], coord[0]];
+            });
+
+            var polygon = new ymaps.Polygon([convertedCoords], {
+                hintContent: 'Unstable signal zone',
+                balloonContent: '<div style="padding:8px;"><strong>📡 Unstable signal zone</strong><br>Mobile connection may be unreliable in this area. Use the marked Wi-Fi points.</div>'
+            }, {
+                fillColor: 'rgba(239, 68, 68, 0.25)',
+                strokeColor: '#ef4444',
+                strokeWidth: 3,
+                strokeStyle: 'dash',
+                strokeOpacity: 0.6,
+                fillOpacity: 0.25
+            });
+
+            myMap.geoObjects.add(polygon);
+        }
+
+        // ============================================================
+        // RENDER POINT (map marker)
+        // ============================================================
+        function renderPoint(feature, isUserPoint) {
+            var coords = feature.geometry.coordinates; // [longitude, latitude]
+            var props = feature.properties || {};
+
+            // Convert to Yandex.Maps format: [latitude, longitude]
+            var pointCoords = [coords[1], coords[0]];
+            var address = props.description || 'Unnamed';
+            var caption = props.iconCaption || 'Wi-Fi Point';
+            var markerColor = props['marker-color'] || '#3b82f6';
+
+            // Create the placemark
+            var placemark = new ymaps.Placemark(pointCoords, {
+                balloonContentHeader: '📶 ' + caption,
+                balloonContentBody: '<div style="padding:4px 0;font-size:14px;"><strong>Address:</strong> ' + address + '</div>',
+                hintContent: address
+            }, {
+                preset: 'islands#blueCircleIcon'
+            });
+
+            myMap.geoObjects.add(placemark);
+        }
+
+        // ============================================================
+        // LOCAL STORAGE: load user points
+        // ============================================================
+        function loadUserPoints() {
+            try {
+                var storedPoints = JSON.parse(localStorage.getItem('wifi_user_points')) || [];
+
+                storedPoints.forEach(function(pointData) {
+                    renderUserPoint(pointData);
+                    totalPointsCount++;
+                });
+
+                updateCounter();
+            } catch (e) {
+                console.error('Error loading data from localStorage:', e);
+            }
+        }
+
+        // Display a user-added point on the map
+        function renderUserPoint(pointData) {
+            var pointCoords = [parseFloat(pointData.lat), parseFloat(pointData.lng)];
+
+            var placemark = new ymaps.Placemark(pointCoords, {
+                balloonContentHeader: '📶 ' + pointData.caption,
+                balloonContentBody: '<div style="padding:4px 0;font-size:14px;"><strong>Address:</strong> ' + pointData.address + '</div><div style="color:#94a3b8;font-size:12px;margin-top:4px;">⬤ Added by user</div>',
+                hintContent: pointData.address
+            }, {
+                preset: 'islands#orangeCircleIcon'
+            });
+
+            myMap.geoObjects.add(placemark);
+        }
+
+        // Save a new point to localStorage
+        function saveUserPoint(pointData) {
+            try {
+                var storedPoints = JSON.parse(localStorage.getItem('wifi_user_points')) || [];
+                storedPoints.push(pointData);
+                localStorage.setItem('wifi_user_points', JSON.stringify(storedPoints));
+            } catch (e) {
+                console.error('Error saving to localStorage:', e);
+            }
+        }
+
+        // ============================================================
+        // UPDATE POINTS COUNTER
+        // ============================================================
+        function updateCounter() {
+            var counterEl = document.getElementById('wifiCounter');
+            counterEl.textContent = '📍 Points: ' + totalPointsCount;
+        }
+
+        // ============================================================
+        // MODAL: open / close
+        // ============================================================
+        var modalOverlay = document.getElementById('modalOverlay');
+        var addBtn = document.getElementById('addPointBtn');
+        var closeBtn = document.getElementById('modalClose');
+
+        // Open modal
+        addBtn.addEventListener('click', function() {
+            modalOverlay.classList.add('active');
+            document.getElementById('pointAddress').focus();
+        });
+
+        // Close via ✕ button
+        closeBtn.addEventListener('click', function() {
+            closeModal();
+        });
+
+        // Close on overlay click
+        modalOverlay.addEventListener('click', function(e) {
+            if (e.target === modalOverlay) {
+                closeModal();
+            }
+        });
+
+        // Close on Escape key
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && modalOverlay.classList.contains('active')) {
+                closeModal();
+            }
+        });
+
+        function closeModal() {
+            modalOverlay.classList.remove('active');
+            resetForm();
+        }
+
+        // ============================================================
+        // FORM: validation and submission
+        // ============================================================
+        var form = document.getElementById('addPointForm');
+        var inputAddress = document.getElementById('pointAddress');
+        var inputLat = document.getElementById('pointLat');
+        var inputLng = document.getElementById('pointLng');
+
+        var errorAddress = document.getElementById('addressError');
+        var errorLat = document.getElementById('latError');
+        var errorLng = document.getElementById('lngError');
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            var isValid = true;
+
+            // Clear previous errors
+            clearErrors();
+
+            // Validate address
+            var address = inputAddress.value.trim();
+            if (!address) {
+                showError(inputAddress, errorAddress);
+                isValid = false;
+            }
+
+            // Validate latitude
+            var lat = parseFloat(inputLat.value);
+            if (isNaN(lat) || lat < -90 || lat > 90) {
+                showError(inputLat, errorLat);
+                isValid = false;
+            }
+
+            // Validate longitude
+            var lng = parseFloat(inputLng.value);
+            if (isNaN(lng) || lng < -180 || lng > 180) {
+                showError(inputLng, errorLng);
+                isValid = false;
+            }
+
+            if (!isValid) return;
+
+            // Create point object
+            var newPoint = {
+                address: address,
+                lat: lat,
+                lng: lng,
+                caption: 'Wi-Fi Point (user)',
+                createdAt: Date.now()
+            };
+
+            // Save to localStorage
+            saveUserPoint(newPoint);
+
+            // Add marker to the map
+            renderUserPoint(newPoint);
+            totalPointsCount++;
+            updateCounter();
+
+            // Close modal and show success toast
+            closeModal();
+            showSuccessToast();
+
+            // Center map on the new point
+            myMap.setCenter([lat, lng], 15, { duration: 500 });
+        });
+
+        function showError(inputEl, errorEl) {
+            inputEl.classList.add('error');
+            errorEl.classList.add('visible');
+        }
+
+        function clearErrors() {
+            inputAddress.classList.remove('error');
+            inputLat.classList.remove('error');
+            inputLng.classList.remove('error');
+            errorAddress.classList.remove('visible');
+            errorLat.classList.remove('visible');
+            errorLng.classList.remove('visible');
+        }
+
+        function resetForm() {
+            form.reset();
+            clearErrors();
+        }
+
+        // Remove error styling on input
+        inputAddress.addEventListener('input', function() {
+            inputAddress.classList.remove('error');
+            errorAddress.classList.remove('visible');
+        });
+
+        inputLat.addEventListener('input', function() {
+            inputLat.classList.remove('error');
+            errorLat.classList.remove('visible');
+        });
+
+        inputLng.addEventListener('input', function() {
+            inputLng.classList.remove('error');
+            errorLng.classList.remove('visible');
+        });
+
+        // ============================================================
+        // SUCCESS TOAST
+        // ============================================================
+        var successToast = document.getElementById('successToast');
+
+        function showSuccessToast() {
+            successToast.classList.add('show');
+            setTimeout(function() {
+                successToast.classList.remove('show');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
